@@ -51,8 +51,7 @@ const MENU = [
     submenu: [
       { role: 'reload' },
       { role: 'forcereload' },
-      { role: 'togglefullscreen' },
-      { role: 'toggledevtools' },
+      { type: 'separator' },
       {
         label: 'Exit',
         accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Alt+F4',
@@ -125,7 +124,11 @@ const MENU = [
       }, {
         role: 'togglefullscreen',
         label: 'Full Screen',
-      }
+      },
+      { 
+        role: 'toggledevtools',
+        label: 'DevTools',
+       },
     ]
   }, {
     label: 'About',
@@ -509,6 +512,17 @@ app.on('window-all-closed', () => {
 
   app.commandLine.appendSwitch('disable-http-cache');
   await app.whenReady();
+
+  // Global shortcut to exit fullscreen with Esc (Linux/Windows)
+  const { globalShortcut } = require('electron');
+  if (globalShortcut) {
+    globalShortcut.register('Esc', () => {
+      if (mainWindow && mainWindow.isFullScreen()) {
+        mainWindow.setFullScreen(false);
+      }
+    });
+  }
+
 
   // === UA REAL + " SkyLab" a nivel de sesión (para ventana y webviews) ===
   // 1) Toma el UA real del runtime de Electron (incluye Chrome/XX real).
