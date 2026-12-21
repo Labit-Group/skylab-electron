@@ -10,7 +10,6 @@
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:win:x64": "electron-builder --win --x64",
-    "dist:win:ia32": "electron-builder --win --ia32",
     "dist:win:arm64": "electron-builder --win --arm64",
     "dist:mac": "electron-builder --mac",
     "dist:mac:arm64": "electron-builder --mac --arm64",
@@ -99,7 +98,7 @@
     }
   },
   "devDependencies": {
-    "electron": "^39.8.10",
+    "electron": "^45.8.2",
     "electron-builder": "^26.15.3"
   },
   "dependencies": {
