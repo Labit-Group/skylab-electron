@@ -44,9 +44,52 @@ jobs:
 
       - name: Build macOS (arm64 + x64)
         env:
+          # Firma ad-hoc (build.mac.identity = "-"). La auto-detección no interviene
+          # porque la identidad está fijada explícitamente; se deja desactivada.
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          # electron-builder omite TODA firma en builds de pull_request salvo que
+          # se active esto. La firma ad-hoc no usa secretos, así que es seguro.
+          # (Los PR desde forks no reciben secretos aunque se active.)
+          CSC_FOR_PULL_REQUEST: true
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+          # ── Developer ID + notarización (cuando haya cuenta de Apple Developer) ──
+          # 1. En package.json > build.mac:
+          #      - quitar  "identity": "-"  (o poner el nombre del certificado sin el
+          #        prefijo "Developer ID Application:")
+          #      - poner   "hardenedRuntime": true   (obligatorio para notarizar; los
+          #        entitlements de build/entitlements.mac.plist ya incluyen allow-jit,
+          #        allow-unsigned-executable-memory y disable-library-validation)
+          # 2. Quitar CSC_IDENTITY_AUTO_DISCOVERY: false de arriba.
+          # 3. Crear los secretos del repo y descomentar:
+          # CSC_LINK: ${{ secrets.CSC_LINK }}                      # .p12 en base64
+          # CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # electron-builder notariza automáticamente si APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD
+          # y APPLE_TEAM_ID están definidos. Después de notarizar, añadir al paso de
+          # verificación: spctl --assess --type execute -vv "$app"  y  xcrun stapler validate "$app"
         run: npm run dist:mac
+
+      - name: Verify code signature
+        run: |
+          set -u
+          failed=0
+          for app in release-builds/mac-arm64/SkyLab.app release-builds/mac/SkyLab.app; do
+            echo "::group::codesign --verify $app"
+            if [ ! -d "$app" ]; then
+              echo "::error::No existe $app"
+              failed=1
+            elif codesign --verify --deep --strict --verbose=2 "$app"; then
+              codesign -dv --verbose=4 "$app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature|Sealed Resources)' || true
+            else
+              echo "::error::Firma inválida en $app"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $failed
 
       - name: List output directory
         run: |
